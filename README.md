@@ -1,0 +1,47 @@
+# agent-workflow
+
+One set of working instructions, five skills and a small memory for coding agents, the same on every machine.
+
+## Set it up
+
+You need Git, Bash and Python 3.9 or later. Look first, then install:
+
+    git clone https://github.com/gaztrabisme/agent-workflow.git ~/agent-workflow
+    cd ~/agent-workflow
+    ./install.sh --host=claude --hooks --dry-run
+    ./install.sh --host=claude --hooks
+
+Then write what is true only for this machine in `~/.claude/machine.md` and start a new session. That file never leaves the machine.
+
+| Agent | Command | Instructions go to |
+|---|---|---|
+| Claude Code | `./install.sh --host=claude --hooks` | `~/.claude/CLAUDE.md` |
+| Codex | `./install.sh --host=codex` | `~/.codex/AGENTS.md` |
+| Gemini CLI | `./install.sh --host=gemini` | `~/.gemini/GEMINI.md` |
+| Any other | `./install.sh --host=generic` | `~/.agent-workflow.md`, for you to hand to the agent |
+
+Your own instructions stay: the shared part is put between two markers and only that part is replaced. A skill of yours with the same name is kept.
+Settings are copied before the hooks are added. Skills are links, so keep the folder where it is; on Windows use WSL.
+
+**If an earlier version is installed here:** save a copy of `~/.claude/machine.md` first, because it may be a link into the old folder. Then remove
+the links into the old folder (`~/.claude/CLAUDE.md`, `~/.claude/machine.md`, `~/.agent-workflow` and those in `~/.claude/skills`) and its hooks in
+`~/.claude/settings.json`. Clone into a new folder, install, and put your copy of `machine.md` back as a normal file.
+
+**Update:** `git pull --rebase`, then run the same install command again. If a lesson you approved clashes with the update, Git stops and you choose.
+
+**Take it out:** remove the part between the markers, the two hooks in `~/.claude/settings.json`, the links in the skills folder and
+the link `~/.agent-workflow`. `~/.claude/machine.md` and `~/.claude/learning` are yours to keep or delete.
+
+## What is in it
+
+- `config/core.md`: the instructions. They size a task first, look things up in a book library when one is connected (an MCP server called
+  `knowledge-base`, not included), and hold a workflow for building a product from a request.
+- `config/hooks/corrections.py`: when you correct Claude Code, it saves the correction at once, for the project or for every project.
+- `config/hooks/learn.py`: reminds a long session to save, and brings up a lesson that keeps coming back. It changes nothing without your yes. A change you
+  approve is committed in this folder only; run the install command again to use it.
+- `config/bin/goose-local`: Goose with a local model served by oMLX, on a Mac. It starts with your corrections, cannot reach the internet, and
+  does not start when memory is short. Run it as `~/.agent-workflow/config/bin/goose-local` in a project folder. Set `GOOSE_LOCAL_MODEL` and `GOOSE_LOCAL_MODEL_GB` to your model's name and size.
+- `skills/`: ai-product-discovery, checkpoint, design-thinking, end-state-design, testable-intent.
+- `tools/wiki`: keeps a project's log and checks its links. Install it with `uv tool install ./tools/wiki` (needs uv and the internet).
+
+Corrections, lessons and machine facts are kept in your home folder and your projects, never here.

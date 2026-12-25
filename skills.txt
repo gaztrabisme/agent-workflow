@@ -1,0 +1,5 @@
+ai-product-discovery
+checkpoint
+design-thinking
+end-state-design
+testable-intent

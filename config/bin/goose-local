@@ -1,0 +1,183 @@
+#!/usr/bin/env python3
+"""Goose with the local model on this Mac, starting with what the owner has already corrected.
+
+  goose-local                 talk to it in this folder; it asks before it changes anything
+  goose-local -t "TASK"       do one task without asking, then stop
+  goose-local -n NAME ...     give the conversation a name; the same name again goes on with it
+  goose-local -C DIR ...      work in another folder
+  goose-local --no-memory ... start without the project's page and the corrections
+
+It stops before it starts when the Mac has too little free memory, or when oMLX holds another model.
+It can write only in that folder and in temporary folders, and it cannot reach the internet. The project's page is AGENTS.md, or CLAUDE.md
+when that is the only one. Its settings are its own (~/.local/share/goose-local); the Goose app's are not touched.
+Contract: config/hooks/CORRECTIONS-CONTRACT.md.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+SERVER = "http://127.0.0.1:8000"
+MODEL = os.environ.get("GOOSE_LOCAL_MODEL") or "Qwen4-35B-A3B-oQ8e-BF16-PLE-BF16-MTP"
+CONTEXT = 131072  # Goose sums up before this; the model itself takes more
+MODEL_GB = float(os.environ.get("GOOSE_LOCAL_MODEL_GB") or 39)
+FREE_AFTER = 15  # percent of this Mac's memory that must stay free
+HOME = Path(os.environ.get("GOOSE_LOCAL_HOME") or "~/.local/share/goose-local").expanduser().resolve()
+CORRECTIONS = Path(__file__).resolve().parents[1] / "hooks" / "corrections.py"
+APPS = ("/Applications/Goose.app", "~/Applications/Goose.app", "~/Downloads/Goose.app")
+SECRETS = ("~/.ssh", "~/.omlx/settings.json", "~/.config/goose", "~/.aws", "~/.gnupg")
+# Goose's own parts. "tom" carries the corrections into every turn; the rest costs room in each request.
+PARTS = {"developer": True, "tom": True} | dict.fromkeys(
+    ("analyze", "apps", "chatrecall", "code_execution", "extensionmanager", "scheduler", "skills", "summarize", "summon", "todo"), False)
+
+
+SAVE = """You forget this conversation when it ends. When the owner corrects you or sets a rule that should hold after this task, write it down at once, \
+before you go on: one dated bullet under `## Corrections from the owner` in {page} (add the heading if it is missing), with his exact words for names \
+and values. Then tell him it is saved there. Never say you will remember something you did not write down. A wish about only this task is not a rule, and \
+the rules you were given at the start are saved already: do not copy them."""
+
+
+def stop(reason: str):
+    sys.exit(f"goose-local: {reason}")
+
+
+def program() -> str:
+    for app in map(Path, filter(None, [os.environ.get("GOOSE_BIN"), *(f"{Path(a).expanduser()}/Contents/Resources/bin/goose" for a in APPS)])):
+        if app.is_file():
+            return str(app)
+    stop("Goose is not on this Mac (looked in Applications and Downloads)")
+
+
+def key() -> str:
+    try:
+        return str(json.loads(Path("~/.omlx/settings.json").expanduser().read_text())["auth"]["api_key"])
+    except (OSError, ValueError, KeyError):
+        stop("cannot read oMLX's settings")
+
+
+def ask_server(path: str, secret: str) -> dict:
+    ask = urllib.request.Request(f"{SERVER}{path}", headers={"Authorization": f"Bearer {secret}"})
+    try:
+        return json.load(urllib.request.urlopen(ask, timeout=10))
+    except (OSError, ValueError) as fault:
+        stop(f"oMLX does not answer ({fault.code if isinstance(fault, urllib.error.HTTPError) else 'is the app open?'})")
+
+
+def check_model(secret: str) -> None:
+    if MODEL not in [model["id"] for model in ask_server("/v1/models", secret)["data"]]:
+        stop(f"oMLX does not have {MODEL} (is the drive with the models connected? GOOSE_LOCAL_MODEL names another model)")
+
+
+def check_memory(secret: str) -> None:
+    """One big model at a time, and room left for everything else on this Mac."""
+    loaded = ask_server("/api/status", secret).get("loaded_models", [])
+    if others := [name for name in loaded if name != MODEL]:
+        stop(f"oMLX holds another model ({', '.join(others)}); let it finish or unload it first")
+    told = subprocess.run(["memory_pressure"], capture_output=True, text=True, check=False).stdout
+    free = re.search(r"free percentage: (\d+)%", told)
+    total = int(subprocess.run(["sysctl", "-n", "hw.memsize"], capture_output=True, text=True, check=True).stdout) / 2**30
+    need = FREE_AFTER + (0 if MODEL in loaded else round(100 * MODEL_GB / total))
+    if free and int(free[1]) < need:
+        stop(f"only {free[1]}% of the Mac's memory is free and this needs {need}%; close something large first")
+
+
+def settings() -> None:
+    config = HOME / "config"
+    (config / "custom_providers").mkdir(parents=True, exist_ok=True)
+    parts = "".join(f"  {name}:\n    enabled: {str(on).lower()}\n    type: platform\n    name: {name}\n" for name, on in PARTS.items())
+    (config / "config.yaml").write_text(f"extensions:\n{parts}")
+    provider = {
+        "name": "local", "engine": "openai", "display_name": "oMLX on this Mac", "description": "Local models only",
+        "api_key_env": "GOOSE_LOCAL_KEY", "base_url": f"{SERVER}/v1", "supports_streaming": True, "requires_auth": True,
+        "preserves_thinking": True, "models": [{"name": MODEL, "context_limit": CONTEXT}],
+    }
+    (config / "custom_providers" / "local.json").write_text(json.dumps(provider, indent=1))
+
+
+def fence(folder: Path) -> str:
+    """macOS's own sandbox: write here and in temporary folders, talk to this Mac only, leave the keys alone."""
+    def paths(*given: object) -> str:
+        return " ".join(f"(subpath {json.dumps(str(Path(p).expanduser().resolve()), ensure_ascii=False)})" for p in given)
+    git = subprocess.run(["git", "-C", str(folder), "rev-parse", "--path-format=absolute", "--git-common-dir"], capture_output=True, text=True)
+    repo = [git.stdout.strip()] if git.returncode == 0 else []
+    held = paths(*(f"{place}/{name}" for place in repo for name in ("hooks", "config")), folder / ".claude", folder / ".agents")
+    return f"""(version 1)
+(allow default)
+(deny network*)
+(allow network-outbound (remote ip "localhost:*") (remote unix-socket))
+(allow network-bind network-inbound (local ip "localhost:*"))
+(deny network-outbound (literal "/private/var/run/mDNSResponder"))
+(deny file-write*)
+(allow file-write* {paths(folder, *repo, HOME, "/tmp", "/var/folders", "/dev")})
+(deny file-write* {held})
+(deny file-read* {paths(*SECRETS)})
+"""
+
+
+def environment(folder: Path, secret: str, memory: bool) -> dict[str, str]:
+    keep = ("HOME", "USER", "LOGNAME", "PATH", "SHELL", "TERM", "COLORTERM", "LANG", "LC_ALL", "TMPDIR", "EDITOR")
+    top = subprocess.run(["git", "-C", str(folder), "rev-parse", "--show-toplevel"], capture_output=True, text=True, check=False).stdout.strip()
+    root = Path(top or folder)  # Goose reads the page in every folder from here down to where it starts
+    page = "AGENTS.md" if (root / "AGENTS.md").is_file() or not (root / "CLAUDE.md").is_file() else "CLAUDE.md"
+    env = {name: os.environ[name] for name in keep if name in os.environ} | {
+        "GOOSE_PATH_ROOT": str(HOME),
+        "GOOSE_PROVIDER": "local",
+        "GOOSE_MODEL": MODEL,
+        "GOOSE_LOCAL_KEY": json.dumps(secret),  # quoted: Goose reads a key of digits as a number, and then prints it
+        "GOOSE_DISABLE_KEYRING": "1",
+        "GOOSE_DISABLE_SESSION_NAMING": "true",
+        "GOOSE_TELEMETRY_OFF": "1",
+        "CONTEXT_FILE_NAMES": json.dumps([page] if memory else ["no-page"]),
+    }
+    if memory:
+        ran = subprocess.run([sys.executable, "-I", str(CORRECTIONS), "brief"], capture_output=True, text=True, cwd=folder, check=False)
+        if ran.returncode:
+            stop("the lessons ledger cannot be read; --no-memory starts without it")
+        env["GOOSE_MOIM_MESSAGE_TEXT"] = "\n\n".join(filter(None, [ran.stdout.strip(), SAVE.format(page=root / page)]))
+    return env
+
+
+def known(goose: str, name: str, env: dict[str, str]) -> bool:
+    ran = subprocess.run([goose, "session", "list", "--format", "json"], capture_output=True, text=True, env=env, check=False)
+    try:
+        return any(name == session.get("name") for session in json.loads(ran.stdout))
+    except (ValueError, AttributeError):
+        return False
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("-C", dest="folder", default=".", help=argparse.SUPPRESS)
+    parser.add_argument("-t", dest="task", help=argparse.SUPPRESS)
+    parser.add_argument("-n", dest="name", help=argparse.SUPPRESS)
+    parser.add_argument("--no-memory", action="store_true", help=argparse.SUPPRESS)
+    given = parser.parse_args()
+    if sys.platform != "darwin":
+        stop("this works only on a Mac: it needs macOS to keep Goose inside one folder")
+    folder = Path(given.folder).expanduser().resolve()
+    if not folder.is_dir():
+        stop(f"no such folder: {folder}")
+    if folder in (Path.home(), Path("/")):
+        stop("start it in a project folder, because it may write anywhere below")
+    goose, secret = program(), key()
+    check_model(secret)
+    check_memory(secret)
+    settings()
+    env = environment(folder, secret, not given.no_memory) | {"GOOSE_MODE": "auto" if given.task else "smart_approve"}
+    ask = ["run", "--max-turns", "60", "-t", given.task] if given.task else ["session"]
+    if given.name:
+        ask[1:1] = ["--name", given.name, *(["--resume"] if known(goose, given.name, env) else [])]
+    os.chdir(folder)
+    os.execve("/usr/bin/sandbox-exec", ["sandbox-exec", "-p", fence(folder), goose, *ask], env)
+
+
+if __name__ == "__main__":
+    main()
