@@ -2,4 +2,5 @@ ai-product-discovery
 checkpoint
 design-thinking
 end-state-design
+one-picture
 testable-intent

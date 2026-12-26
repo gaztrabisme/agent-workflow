@@ -1,6 +1,6 @@
 # agent-workflow
 
-One set of working instructions, five skills and a small memory for coding agents, the same on every machine.
+One set of working instructions, six skills and a small memory for coding agents, the same on every machine.
 
 ## Set it up
 
@@ -41,7 +41,8 @@ the link `~/.agent-workflow`. `~/.claude/machine.md` and `~/.claude/learning` ar
   approve is committed in this folder only; run the install command again to use it.
 - `config/bin/goose-local`: Goose with a local model served by oMLX, on a Mac. It starts with your corrections, cannot reach the internet, and
   does not start when memory is short. Run it as `~/.agent-workflow/config/bin/goose-local` in a project folder. Set `GOOSE_LOCAL_MODEL` and `GOOSE_LOCAL_MODEL_GB` to your model's name and size.
-- `skills/`: ai-product-discovery, checkpoint, design-thinking, end-state-design, testable-intent.
+- `skills/`: ai-product-discovery, checkpoint, design-thinking, end-state-design, one-picture, testable-intent. The page and label tools of
+  `one-picture` need Google Chrome on a Mac.
 - `tools/wiki`: keeps a project's log and checks its links. Install it with `uv tool install ./tools/wiki` (needs uv and the internet).
 
 Corrections, lessons and machine facts are kept in your home folder and your projects, never here.
