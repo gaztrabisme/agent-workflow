@@ -12,9 +12,9 @@ for host in claude codex gemini copilot; do
 done
 ```
 
-Review the output and repeat without `--dry-run` for the clients you use. Keep the checkout in place. Rerun the scoped installer after updates. It does not install a background sync service or copy credentials. The gemini entry writes ~/.gemini/GEMINI.md. Verify that your Antigravity version reads it. Copilot gets instructions only. Make the checkpoint checklist available within the trusted workspace if a file-only client cannot read shared skills.
+Review the output and repeat without `--dry-run` for the clients you use. Keep the checkout in place. Rerun the scoped installer after updates. Use the [optional watcher](../../SYNC.md) to keep instructions current. Installation leaves credentials alone. The gemini entry writes ~/.gemini/GEMINI.md. Verify that your Antigravity version reads it. Copilot gets instructions only. Make the checkpoint checklist available within the trusted workspace if a file-only client cannot read shared skills.
 
-If the machine already generates its instructions from ~/.config/agent-workflow/instructions/shared.md, add the [continuity section](../../config/continuity.md) once to that source instead. Use the existing sync process. Keep the helper at the trusted checkout path in the examples below and tell agents where that checkout is.
+If the machine already generates its instructions from ~/.config/agent-workflow/instructions/shared.md, integrate [the portable rules](../../config/core.md) and [continuity section](../../config/continuity.md) into that source instead. Avoid duplicate rules. Use the existing sync process. Keep the helper at the trusted checkout path in the examples below and tell agents where that checkout is.
 
 ## Rehearse on a trusted local clone
 
