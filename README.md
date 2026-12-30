@@ -18,6 +18,7 @@ Then write what is true only for this machine in `~/.claude/machine.md` and star
 | Claude Code | `./install.sh --host=claude --hooks` | `~/.claude/CLAUDE.md` |
 | Codex | `./install.sh --host=codex` | `~/.codex/AGENTS.md` |
 | Gemini CLI | `./install.sh --host=gemini` | `~/.gemini/GEMINI.md` |
+| GitHub Copilot CLI | `./install.sh --host=copilot` | `~/.copilot/copilot-instructions.md` (instructions only) |
 | Any other | `./install.sh --host=generic` | `~/.agent-workflow.md`, for you to hand to the agent |
 
 Your own instructions stay: the shared part is put between two markers and only that part is replaced. A skill of yours with the same name is kept.
@@ -31,6 +32,12 @@ the links into the old folder (`~/.claude/CLAUDE.md`, `~/.claude/machine.md`, `~
 
 **Take it out:** remove the part between the markers, the two hooks in `~/.claude/settings.json`, the links in the skills folder and
 the link `~/.agent-workflow`. `~/.claude/machine.md` and `~/.claude/learning` are yours to keep or delete.
+
+## Continue in another agent
+
+Record the goal, last verified result, holds, pending job IDs and next safe action in the project's `wiki/active-work.md`. Open the same project in a fresh client and ask it to continue. The [shared rule](config/continuity.md) tells the receiving agent to check the live records first. A saved note cannot authorize work.
+
+The [handoff exercise](evals/continuity/README.md) includes a local claim helper for cooperating agents using one Git clone. Different clones or machines need a shared scheduler or a confirmed transfer of responsibility. If a shared instruction manager already owns the host files, add the rule to its source instead of installing over it.
 
 ## What is in it
 

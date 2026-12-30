@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-ENTRY = {"codex": ".codex/AGENTS.md", "gemini": ".gemini/GEMINI.md", "claude": ".claude/CLAUDE.md", "generic": ".agent-workflow.md"}
+ENTRY = {"copilot": ".copilot/copilot-instructions.md", "codex": ".codex/AGENTS.md", "gemini": ".gemini/GEMINI.md", "claude": ".claude/CLAUDE.md", "generic": ".agent-workflow.md"}
 
 
 def install(home, host, *flags):
@@ -26,7 +26,10 @@ def test_new_machine_and_again(tmp_path, host):
     assert install(tmp_path, host).returncode == 0
     path = tmp_path / ENTRY[host]
     assert path.read_text().count((ROOT / "config/core.md").read_text().strip()) == 1
-    if host != "generic":
+    assert path.read_text().count((ROOT / "config/continuity.md").read_text().strip()) == 1
+    if host == "copilot":
+        assert not (path.parent / "skills").exists()
+    if host not in ("generic", "copilot"):
         for name in (ROOT / "skills.txt").read_text().split():
             assert (path.parent / "skills" / name / "SKILL.md").is_file()
     before = snapshot(tmp_path)
