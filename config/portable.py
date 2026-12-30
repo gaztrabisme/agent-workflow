@@ -17,6 +17,7 @@ ENTRIES = {
     "claude": ".claude/CLAUDE.md",
     "codex": ".codex/AGENTS.md",
     "gemini": ".gemini/GEMINI.md",
+    "copilot": ".copilot/copilot-instructions.md",
     "generic": ".agent-workflow.md",
 }
 BEGIN = "<!-- agent-workflow:begin -->"
@@ -24,7 +25,8 @@ END = "<!-- agent-workflow:end -->"
 
 
 def render(previous, host):
-    parts = [(ROOT / "config/core.md").read_text(encoding="utf-8").strip()]
+    parts = [(ROOT / name).read_text(encoding="utf-8").strip()
+             for name in ("config/core.md", "config/continuity.md")]
     if host == "claude":
         parts.append("Facts about this machine:\n@~/.claude/machine.md")
     if any(not p or BEGIN in p or END in p for p in parts):
@@ -100,6 +102,8 @@ def install(host, preview, hooks=False):
         raise ValueError("An absolute HOME is required")
     home = home.resolve()
     entry = home / ENTRIES[host]
+    if host != "generic" and (home / ".config/agent-workflow/instructions/shared.md").exists():
+        raise ValueError("This machine uses shared.md. Update the shared source instead.")
     if entry.parent.is_symlink():
         raise ValueError(f"Refusing redirected host directory {entry.parent}")
     if entry.is_symlink():
@@ -109,8 +113,8 @@ def install(host, preview, hooks=False):
     else:
         old = entry.read_bytes().decode("utf-8") if entry.exists() else ""
     new = render(old, host)
-    plan = [] if host == "generic" else list(skill_plan(entry.parent / "skills"))
-    if host != "generic":
+    plan = [] if host in ("generic", "copilot") else list(skill_plan(entry.parent / "skills"))
+    if host not in ("generic", "copilot"):
         anchor = home / ".agent-workflow"
         if anchor.is_symlink() or anchor.exists():
             if anchor.resolve() != ROOT:
