@@ -1,0 +1,13 @@
+{
+  "subagent": {"command": "subagent-mcp", "args": []},
+  "github-docs": {"command": "github-docs-mcp", "args": []},
+  "knowledge-base": {"command": "kb-server", "args": []},
+  "markitdown": {"command": "markitdown-mcp", "args": []},
+  "chrome-devtools": {"command": "chrome-devtools-mcp", "args": ["--browser-url=http://127.0.0.1:9222"]},
+  "wiki": {"command": "wiki-mcp", "args": []},
+  "autoresearch": {"command": "autoresearch-mcp", "args": []},
+  "openboard": {"command": "openboard", "args": ["mcp"]},
+  "subagent-v1": {"command": "subagent-v1-mcp", "args": []},
+  "books": {"command": "books-mcp", "args": []},
+  "tyto-camera": {"command": "tyto-camera-mcp", "args": []}
+}
