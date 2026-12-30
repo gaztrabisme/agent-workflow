@@ -58,6 +58,8 @@ def write_entry(path, text, expected=None):
             if expected is not None and checked_text(path) != expected:
                 raise ValueError(f"Concurrent edit to {path}. Retry after review.")
             os.replace(tmp, path)
+            if expected is not None and checked_text(path) != text:
+                raise ValueError(f"Concurrent edit after replacement of {path}")
         finally:
             tmp.unlink(missing_ok=True)
 
@@ -95,12 +97,21 @@ HOOKS = {"Stop": "learn.py", "UserPromptSubmit": "corrections.py"}
 
 def with_hooks(settings):
     """The two hooks, added to whatever is there, and never twice."""
+    error = "Invalid Claude settings.json hook structure"
+    if not isinstance(settings, dict) or not isinstance(settings.get("hooks", {}), dict):
+        raise ValueError(error)
     for event, script in HOOKS.items():
         filename = str(ROOT / "config/hooks" / script)
         if any(c in filename for c in ('"', '$', '`', chr(92), chr(10), chr(13))):
             raise ValueError("Use a simple checkout path for Claude hooks")
         command = f'python3 -I "{filename}" hook'
         groups = settings.setdefault("hooks", {}).setdefault(event, [])
+        if not isinstance(groups, list) or any(
+            not isinstance(group, dict) or not isinstance(group.get("hooks", []), list)
+            or any(not isinstance(hook, dict) for hook in group.get("hooks", []))
+            for group in groups
+        ):
+            raise ValueError(error)
         if not any(hook.get("command") == command for group in groups for hook in group.get("hooks", [])):
             groups.append({"hooks": [{"type": "command", "command": command, "timeout": 10}]})
     return settings

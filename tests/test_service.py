@@ -100,3 +100,49 @@ def test_unsafe_batch_stays_unchanged(tmp_path, fault):
         source.write_text("<<<<<<< branch\nstale\n=======\nother\n>>>>>>> main\n")
     assert invoke("--sync=once", "--host=codex", "--host=gemini").returncode != 0
     assert before == (a.read_bytes(), b.read_bytes())
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        "[]",
+        '{"hooks":null}',
+        '{"hooks":{"Stop":["wrong"]}}',
+        '{"hooks":{"Stop":[{"hooks":[null]}]}}',
+    ],
+)
+def test_bad_hook_shape_stops_cleanly(tmp_path, data):
+    settings = tmp_path / ".claude/settings.json"
+    settings.parent.mkdir()
+    settings.write_text(data)
+    result = subprocess.run(
+        [str(ROOT / "install.sh"), "--host=claude", "--hooks"],
+        cwd=tmp_path,
+        env={"HOME": str(tmp_path), "PATH": os.environ["PATH"]},
+        text=True,
+        capture_output=True,
+        timeout=15,
+    )
+    assert result.returncode != 0
+    assert "Traceback" not in result.stderr
+    assert "settings.json" in result.stderr
+    assert settings.read_text() == data
+    assert not (tmp_path / ".claude/CLAUDE.md").exists()
+
+
+def test_post_write_drift_is_reported(tmp_path, monkeypatch):
+    import runpy
+
+    api = runpy.run_path(str(ROOT / "config/portable.py"))
+    target = tmp_path / "rules.md"
+    target.write_text("old")
+    replace = os.replace
+
+    def late_edit(src, dst):
+        replace(src, dst)
+        target.write_text("concurrent edit")
+
+    monkeypatch.setattr(os, "replace", late_edit)
+    with pytest.raises(ValueError, match="after replacement"):
+        api["write_entry"](target, "new", expected="old")
+    assert target.read_text() == "concurrent edit"
