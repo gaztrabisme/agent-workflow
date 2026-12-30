@@ -2,6 +2,8 @@
 
 One set of working instructions, six skills and a small memory for coding agents, the same on every machine.
 
+For the optional eleven-service installer, see [MCP setup and verification](MCP.md). It supports Claude Code, Codex, Antigravity and Copilot CLI. Private tools require local sources or existing launchers.
+
 ## Set it up
 
 You need Git, Bash and Python 3.9 or later. Look first, then install:
